@@ -51,6 +51,7 @@ describe('the worker', () => {
     expect(response.status).toBe(500);
     const reported = JSON.stringify(consoleError.mock.calls);
     expect(reported).toContain('Unhandled error while serving a bridge request:');
+    expect(reported).not.toContain('SECRET');
     consoleError.mockRestore();
   });
 

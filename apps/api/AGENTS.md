@@ -84,8 +84,8 @@ alias that is never used checks nothing.
 
 Every refusal is a `@rexezuge/errors` class, mapped by `createApiApp`'s error
 boundary. A 5xx message is for operators; the client gets the generic one, the
-kit logs a static line, and the cause goes through `ErrorSanitizationUtil` to
-`BridgeWorker.reportUnhandled` (`TODO(sdk)`: the base class should redact).
+kit logs a static line, and the cause goes to
+`BridgeWorker.reportUnhandled`, whose base-class default redacts it.
 
 The webhook receiver answers `204` on success and the family's error envelope
 on failure. A caller that retries on a 5xx will retry; one that retries on a
