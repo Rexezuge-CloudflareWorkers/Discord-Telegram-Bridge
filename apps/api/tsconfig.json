@@ -1,24 +1,12 @@
 {
+  "extends": "@rexezuge/tooling/tsconfig/worker.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
-    "module": "ES2022",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
-    "allowJs": false,
-    "checkJs": false,
-    "noEmit": true,
-    "isolatedModules": true,
-    "allowSyntheticDefaultImports": true,
-    "forceConsistentCasingInFileNames": true,
-    "strict": true,
-    "skipLibCheck": true,
     "types": ["node"],
     "paths": {
       "@discord-telegram-bridge/bridge-core": ["../../packages/bridge-core/src"],
       "@discord-telegram-bridge/bridge-core/*": ["../../packages/bridge-core/src/*"],
-      "@discord-telegram-bridge/bridge": ["./src"],
-      "@discord-telegram-bridge/bridge/*": ["./src/*"]
+      "@discord-telegram-bridge/api": ["./src"],
+      "@discord-telegram-bridge/api/*": ["./src/*"]
     }
   },
   "include": ["../../worker-configuration.d.ts", "src/**/*.ts"],

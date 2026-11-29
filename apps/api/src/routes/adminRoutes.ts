@@ -6,12 +6,14 @@ import type { RouteEntry } from '../clients/RouteStore';
 import { Tokens } from '../composition';
 import type { BridgeContext, BridgeVariables } from '../types';
 
-/** A route as the contract validated it. */
+/**
+ * A route as the contract validated it.
+ */
 export interface RouteInput {
   readonly chatId: string;
-  readonly threadId?: number | undefined;
-  readonly enabled?: boolean | undefined;
-  readonly label?: string | undefined;
+  readonly threadId?: number;
+  readonly enabled?: boolean;
+  readonly label?: string;
 }
 
 /**

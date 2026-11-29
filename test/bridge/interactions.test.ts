@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBridgeApp } from '@discord-telegram-bridge/bridge/routes';
+import { createBridgeApp } from '@discord-telegram-bridge/api/routes';
 import { createTestEnv, stubTelegramFetch } from './support';
 
 /**

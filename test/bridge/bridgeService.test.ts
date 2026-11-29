@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BridgeService } from '@discord-telegram-bridge/bridge/services/BridgeService';
-import { DiscordAttachmentClient } from '@discord-telegram-bridge/bridge/clients/DiscordAttachmentClient';
-import { RouteStore } from '@discord-telegram-bridge/bridge/clients/RouteStore';
-import { TelegramClient } from '@discord-telegram-bridge/bridge/clients/TelegramClient';
+import { BridgeService } from '@discord-telegram-bridge/api/services/BridgeService';
+import { DiscordAttachmentClient } from '@discord-telegram-bridge/api/clients/DiscordAttachmentClient';
+import { RouteStore } from '@discord-telegram-bridge/api/clients/RouteStore';
+import { TelegramClient } from '@discord-telegram-bridge/api/clients/TelegramClient';
 import { FakeKVNamespace } from './support';
 
 /**

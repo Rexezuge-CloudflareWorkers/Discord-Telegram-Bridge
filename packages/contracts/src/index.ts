@@ -29,10 +29,7 @@ const routeKeyParams = z.object({ key: z.string().regex(ROUTE_KEY_PATTERN, ROUTE
  * A route as an operator writes it. Absent `enabled` means in force.
  */
 const routeInput = z.object({
-  chatId: z
-    .string({ error: 'A route needs a "chatId".' })
-    .trim()
-    .min(1, 'A route needs a "chatId".'),
+  chatId: z.string({ error: 'A route needs a "chatId".' }).trim().min(1, 'A route needs a "chatId".'),
   threadId: z.number({ error: 'A route\'s "threadId" must be an integer.' }).int('A route\'s "threadId" must be an integer.').optional(),
   enabled: z.boolean({ error: 'A route\'s "enabled" must be a boolean.' }).optional(),
   label: z.string({ error: 'A route\'s "label" must be a string.' }).optional(),
@@ -64,7 +61,7 @@ export const bridgeContract = defineContract({
     path: '/discord/webhooks/:id/:token',
     summary: 'Receive a Discord-compatible webhook post',
     description:
-      'Mirrors Discord\'s Execute Webhook URL. The body is Discord\'s: JSON, or the multipart form Discord uses for files. The path token is the credential.',
+      "Mirrors Discord's Execute Webhook URL. The body is Discord's: JSON, or the multipart form Discord uses for files. The path token is the credential.",
     tags: ['discord'],
     auth: 'public',
     params: z.object({ id: z.string().min(1), token: z.string().min(1) }),

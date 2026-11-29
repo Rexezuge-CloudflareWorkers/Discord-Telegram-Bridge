@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestError, RateLimitedError, UnauthorizedError } from '@rexezuge/errors';
-import { TelegramClient } from '@discord-telegram-bridge/bridge/clients/TelegramClient';
+import { TelegramClient } from '@discord-telegram-bridge/api/clients/TelegramClient';
 
 /**
  * The Telegram Bot API client.

@@ -1,6 +1,11 @@
 import { ErrorSanitizationUtil } from '@rexezuge/shared';
-import { AbstractEntrypointWorker } from '@rexezuge/runtime';
+import { AbstractEntrypointWorker, createLogger } from '@rexezuge/runtime';
 import { createBridgeApp } from './routes';
+
+/**
+ * The repository the logger names.
+ */
+const REPOSITORY = 'Rexezuge-CloudflareWorkers/Discord-Telegram-Bridge';
 
 /**
  * The message a 5xx is reported under.
@@ -34,7 +39,8 @@ class BridgeWorker extends AbstractEntrypointWorker {
    * log line is a place a token ends up forever.
    */
   protected reportUnhandled(message: string, error: unknown): void {
-    console.error(message, ErrorSanitizationUtil.sanitizeErrorForLogging(error));
+    // TODO(sdk): the base `reportUnhandled` logs the raw error (`console.error(message, error)`); it should redact by default.
+    createLogger('api', REPOSITORY).error(message, ErrorSanitizationUtil.sanitizeErrorForLogging(error));
   }
 }
 

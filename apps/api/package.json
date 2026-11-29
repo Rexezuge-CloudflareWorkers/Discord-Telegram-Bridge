@@ -1,5 +1,5 @@
 {
-  "name": "@discord-telegram-bridge/bridge",
+  "name": "@discord-telegram-bridge/api",
   "version": "1.0.0",
   "private": true,
   "main": "src/index.ts",

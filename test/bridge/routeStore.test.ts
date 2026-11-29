@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RouteStore } from '@discord-telegram-bridge/bridge/clients/RouteStore';
+import { RouteStore } from '@discord-telegram-bridge/api/clients/RouteStore';
 import { FakeKVNamespace } from './support';
 
 /**
