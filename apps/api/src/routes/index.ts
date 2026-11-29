@@ -25,7 +25,12 @@ import { webhookPost } from './webhookPost';
 /**
  * A multipart webhook carries files: Discord's own ceiling for an upload.
  */
-const MAX_BODY_BYTES = 25 * 1024 * 1024;
+const WEBHOOK_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Everything else (the interactions JSON, the admin API's JSON) is small.
+ */
+const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 interface BridgeAppOptions {
   /**
@@ -48,9 +53,8 @@ export function createBridgeApp(options: BridgeAppOptions = {}): ApiApp<Env, Bri
     sensitivePaths: ['/admin/'],
     docs: false,
     hardening: {
-      // TODO(sdk): `maxBodyBytes` is one ceiling for every path (the per-path form is unreleased), so the 25 MiB
-      // webhook-upload limit also applies to `/admin/*` and `/discord/interactions`.
-      maxBodyBytes: MAX_BODY_BYTES,
+      // The upload ceiling applies to the webhook receiver only; every other path gets the small default.
+      maxBodyBytes: { default: DEFAULT_MAX_BODY_BYTES, paths: [{ match: '/discord/webhooks/*', maxBytes: WEBHOOK_UPLOAD_MAX_BYTES }] },
       // The admin mutation takes JSON only.
       contentType: { paths: ['/admin/*'] },
     },

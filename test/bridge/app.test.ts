@@ -72,6 +72,46 @@ describe('the bridge application', () => {
     expect(response.status).toBe(413);
   });
 
+  it('refuses a body above 1 MiB on the interactions path with a 413', async () => {
+    const app = createBridgeApp();
+    const request = new Request('https://bridge.test/discord/interactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': String(2 * 1024 * 1024) },
+      body: '{}',
+    });
+
+    const response = await app.fetch(request, createTestEnv());
+
+    expect(response.status).toBe(413);
+  });
+
+  it('refuses a body above 1 MiB on the admin path with a 413', async () => {
+    const app = createBridgeApp();
+    const request = new Request('https://bridge.test/admin/routes/channel%3A123', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': String(2 * 1024 * 1024) },
+      body: '{}',
+    });
+
+    const response = await app.fetch(request, createTestEnv());
+
+    expect(response.status).toBe(413);
+  });
+
+  it('still accepts a webhook body above 1 MiB', async () => {
+    stubTelegramFetch();
+    const app = createBridgeApp();
+    const request = new Request(`https://bridge.test/discord/webhooks/123/${TEST_WEBHOOK_TOKEN}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'hello', padding: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+
+    const response = await app.fetch(request, createTestEnv());
+
+    expect(response.status).toBe(204);
+  });
+
   describe('the webhook receiver', () => {
     it('forwards a message to Telegram', async () => {
       const calls = stubTelegramFetch();
