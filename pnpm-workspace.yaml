@@ -16,25 +16,9 @@ allowBuilds:
 # SDK repo.
 minimumReleaseAge: 0
 
-overrides:
-  # One copy of every kit package, always.
-  #
-  # The kit versions in lockstep, but a publish does not reach the registry
-  # atomically: mid-window, `@rexezuge/http@1.9.2` can carry a dependency on
-  # `@rexezuge/errors@1.9.1` while this repo asks for 1.9.2 directly, and pnpm
-  # installs both.
-  #
-  # Two copies of a package that identifies its types with `instanceof` is a
-  # silent correctness bug, not a version warning. A `DatabaseError` thrown
-  # inside one copy is not a `ServiceError` as far as the other copy's boundary
-  # is concerned, so every catch that narrows on the taxonomy falls through to
-  # a masked 500 — and the failure names no package, so it reads as an
-  # error-mapping bug rather than an install-layout one.
-  #
-  # Bumping the kit is one line here plus the manifests. Drop the transitive
-  # rows once a publish has fully propagated and the resolver agrees without it.
-  '@rexezuge/errors': '1.9.2'
-  '@rexezuge/http': '1.9.2'
-  '@rexezuge/runtime': '1.9.2'
-  '@rexezuge/shared': '1.9.2'
-  '@rexezuge/tooling': '1.9.2'
+catalog:
+  '@rexezuge/errors': 1.9.4
+  '@rexezuge/http': 1.9.4
+  '@rexezuge/runtime': 1.9.4
+  '@rexezuge/shared': 1.9.4
+  '@rexezuge/tooling': 1.9.4

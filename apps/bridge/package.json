@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@discord-telegram-bridge/bridge-core": "workspace:*",
-    "@rexezuge/errors": "1.9.4",
-    "@rexezuge/http": "1.9.4",
-    "@rexezuge/runtime": "1.9.4",
-    "@rexezuge/shared": "1.9.4",
+    "@rexezuge/errors": "catalog:",
+    "@rexezuge/http": "catalog:",
+    "@rexezuge/runtime": "catalog:",
+    "@rexezuge/shared": "catalog:",
     "hono": "4.13.20"
   },
   "devDependencies": {
