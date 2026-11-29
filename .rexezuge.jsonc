@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/@rexezuge/tooling/schema/manifest.schema.json",
+  "name": "discord-telegram-bridge",
+  "scope": "@discord-telegram-bridge",
+  "features": {
+    // BRIDGE_ROUTES predates the kit's `<worker>-<binding>` naming, so its namespace is named explicitly.
+    "kv": { "bindings": ["BRIDGE_ROUTES"], "namespaceNames": { "BRIDGE_ROUTES": "discord-telegram-bridge-routes" } },
+  },
+  "layers": [
+    { "name": "bridge-core", "dir": "packages/bridge-core", "mayImport": [] },
+    { "name": "contracts", "dir": "packages/contracts", "mayImport": [] },
+    { "name": "api", "dir": "apps/api", "mayImport": ["bridge-core", "contracts"], "http": true },
+  ],
+  "quality": {
+    "coverage": { "lines": 92, "branches": 81, "functions": 94, "statements": 92 },
+  },
+}
