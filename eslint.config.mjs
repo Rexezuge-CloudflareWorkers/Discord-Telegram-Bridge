@@ -9,12 +9,7 @@
  */
 import { defineRepoLintConfig } from '@rexezuge/tooling/eslint';
 
-const config = defineRepoLintConfig({
+export default defineRepoLintConfig({
   scope: '@discord-telegram-bridge',
   tsconfigRootDir: import.meta.dirname,
 });
-
-// TODO(sdk): a manifest with no `browser` layer and no `features.web` makes the factory emit the browser-globals
-// block with `files: []`, which ESLint rejects ("Expected value to be a non-empty array"). The factory should omit
-// the block when `browserDirs` is empty; until then drop it here.
-export default config.filter((entry) => entry.files === undefined || entry.files.length > 0);
