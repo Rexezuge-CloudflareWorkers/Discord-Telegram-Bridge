@@ -4,7 +4,6 @@ import { parseWebhookPayload, routeKey } from '@discord-telegram-bridge/bridge-c
 import type { DiscordMessageModel, DiscordWebhookPayload } from '@discord-telegram-bridge/bridge-core';
 import { Tokens } from '../composition';
 import type { BridgeContext } from '../types';
-import { requireParam } from './params';
 
 /**
  * The Discord-compatible webhook receiver.
@@ -21,12 +20,11 @@ import { requireParam } from './params';
 /**
  * Handle `POST /discord/webhooks/:id/:token`.
  */
-export async function webhookPost(c: BridgeContext): Promise<Response> {
+export async function webhookPost(params: { id: string; token: string }, c: BridgeContext): Promise<null> {
   const scope = c.get('scope');
   const env = scope.get(Tokens.Env);
 
-  const id = requireParam(c, 'id');
-  const token = requireParam(c, 'token');
+  const { id, token } = params;
   if (!timingSafeEqualStrings(token, env.DISCORD_WEBHOOK_TOKEN)) {
     throw new UnauthorizedError('The webhook token is not valid.');
   }
@@ -43,8 +41,8 @@ export async function webhookPost(c: BridgeContext): Promise<Response> {
   await bridge.forward(model, [routeKey('webhook', id), routeKey('channel', id)], files);
 
   // Discord answers a webhook with 204 and no body, and a caller that expects
-  // that gets it.
-  return new Response(null, { status: 204 });
+  // that gets it: the contract's `response: null`.
+  return null;
 }
 
 /**

@@ -1,5 +1,3 @@
-import type { BridgeContext } from '../types';
-
 /**
  * The liveness probe.
  *
@@ -7,6 +5,6 @@ import type { BridgeContext } from '../types';
  * answers is "is this Worker serving requests", and a probe that reaches out
  * to three services reports on those services instead.
  */
-export function healthGet(c: BridgeContext): Response {
-  return c.json({ status: 'ok' });
+export function healthGet(): { status: 'ok' } {
+  return { status: 'ok' };
 }

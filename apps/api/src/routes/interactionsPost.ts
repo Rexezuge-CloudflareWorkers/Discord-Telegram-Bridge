@@ -1,4 +1,5 @@
 import { BadRequestError, UnauthorizedError } from '@rexezuge/errors';
+import { ErrorSanitizationUtil } from '@rexezuge/shared';
 import {
   DISCORD_SIGNATURE_HEADER,
   DISCORD_TIMESTAMP_HEADER,
@@ -36,9 +37,17 @@ import type { BridgeContext } from '../types';
 const RESPONSE_CHANNEL_MESSAGE_WITH_SOURCE = 4;
 
 /**
+ * What the endpoint answers: a type and, for a message, its content.
+ */
+export interface InteractionResponse {
+  type: number;
+  data?: { content: string };
+}
+
+/**
  * Handle `POST /discord/interactions`.
  */
-export async function interactionsPost(c: BridgeContext): Promise<Response> {
+export async function interactionsPost(c: BridgeContext): Promise<InteractionResponse> {
   const scope = c.get('scope');
   const env = scope.get(Tokens.Env);
 
@@ -62,7 +71,7 @@ export async function interactionsPost(c: BridgeContext): Promise<Response> {
 
   const interaction = parseInteraction(parseJson(raw));
   if (isPing(interaction)) {
-    return c.json({ type: INTERACTION_TYPE.PING });
+    return { type: INTERACTION_TYPE.PING };
   }
 
   const author = interactionAuthor(interaction);
@@ -82,17 +91,18 @@ export async function interactionsPost(c: BridgeContext): Promise<Response> {
     // Discord expects an answer within three seconds and treats a non-200 as a
     // failed delivery, so the failure is reported in the channel rather than as
     // an HTTP error. The cause is logged for the operator.
-    console.error('The interaction could not be forwarded to Telegram:', error);
-    return c.json({
+    // The error goes through the kit's redactor: an upstream message can carry a token.
+    c.get('logger').error('The interaction could not be forwarded to Telegram', ErrorSanitizationUtil.sanitizeErrorForLogging(error));
+    return {
       type: RESPONSE_CHANNEL_MESSAGE_WITH_SOURCE,
       data: { content: 'The bridge could not deliver this message to Telegram.' },
-    });
+    };
   }
 
-  return c.json({
+  return {
     type: RESPONSE_CHANNEL_MESSAGE_WITH_SOURCE,
     data: { content: 'Forwarded to Telegram.' },
-  });
+  };
 }
 
 /**

@@ -12,11 +12,14 @@
   },
   "dependencies": {
     "@discord-telegram-bridge/bridge-core": "workspace:*",
+    "@discord-telegram-bridge/contracts": "workspace:*",
     "@rexezuge/errors": "catalog:",
     "@rexezuge/http": "catalog:",
     "@rexezuge/runtime": "catalog:",
     "@rexezuge/shared": "catalog:",
-    "hono": "4.13.20"
+    "chanfana": "3.4.2",
+    "hono": "4.13.16",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
