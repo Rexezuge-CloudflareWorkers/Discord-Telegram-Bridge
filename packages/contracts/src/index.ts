@@ -9,15 +9,46 @@ import { z } from 'zod';
  * interactions endpoint (an Ed25519 signature over the raw body) and the admin
  * API for the route table (Cloudflare Access).
  *
- * The webhook and interactions endpoints declare no `body`: the signature is
- * computed over the raw bytes and the webhook accepts either JSON or Discord's
- * multipart form, so the handler reads the request itself rather than receiving
- * a parsed body.
- *
- * TODO(sdk): 1.20's `body: { kind: 'multipart' }` needs a fixed set of named file parts and has no JSON alternative; Discord's
- * webhook takes JSON or `payload_json` plus `files[n]` parts with indexed names. A multipart-or-JSON body with a part-name
- * pattern (`files: { match: /^files\[\d+\]$/ }`) would let this endpoint declare its body and drop the hand-written parser.
+ * The interactions endpoint declares no `body`: the signature is computed over the
+ * raw bytes, so its handler reads the request itself rather than receiving a
+ * parsed body. The webhook is authenticated by the token in its path, not by a
+ * signature over the body, so it declares Discord's JSON-or-multipart body and the
+ * kit parses it.
  */
+
+/**
+ * Discord's ceiling for an upload, and the body cap the worker applies to the webhook path. It is also the ceiling of one
+ * file and of all the files together, so the contract is never looser than the body cap.
+ */
+export const WEBHOOK_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Discord's Execute Webhook takes at most ten attachments (`files[0]` to `files[9]`).
+ */
+export const WEBHOOK_MAX_FILES = 10;
+
+/**
+ * What a webhook file may be. Discord takes any type; the kit needs a list, so this is the families a chat relay really
+ * carries plus the common document and archive types. A wildcard never admits active content (SVG, HTML, `+xml`).
+ */
+export const WEBHOOK_FILE_MEDIA_TYPES = [
+  'image/*',
+  'video/*',
+  'audio/*',
+  'text/*',
+  'application/pdf',
+  'application/json',
+  'application/zip',
+  'application/gzip',
+  'application/octet-stream',
+];
+
+/**
+ * The webhook's JSON document, which Discord also sends as the `payload_json` part of a multipart form. Only "an object"
+ * is checked here: `parseWebhookPayload` (bridge-core) owns the field-by-field normalisation (`null` as absent,
+ * malformed embeds dropped), which is deliberately more forgiving than a strict schema.
+ */
+const webhookPayload = z.record(z.string(), z.unknown());
 
 /**
  * A route key is `channel:<id>` or `webhook:<id>`, the same shape
@@ -65,12 +96,34 @@ export const bridgeContract = defineContract({
     path: '/discord/webhooks/:id/:token',
     summary: 'Receive a Discord-compatible webhook post',
     description:
-      "Mirrors Discord's Execute Webhook URL. The body is Discord's: JSON, or the multipart form Discord uses for files. The path token is the credential.",
+      "Mirrors Discord's Execute Webhook URL. The body is Discord's: JSON, or the multipart form Discord uses for files (`payload_json` plus up to ten `files[n]` parts). The path token is the credential.",
     tags: ['discord'],
     auth: 'public',
     params: z.object({ id: z.string().min(1), token: z.string().min(1) }),
+    body: {
+      kind: 'json-or-multipart',
+      json: webhookPayload,
+      multipart: {
+        jsonField: 'payload_json',
+        files: {
+          attachments: {
+            pattern: 'files[n]',
+            maxCount: WEBHOOK_MAX_FILES,
+            maxBytes: WEBHOOK_UPLOAD_MAX_BYTES,
+            maxTotalBytes: WEBHOOK_UPLOAD_MAX_BYTES,
+            mediaTypes: [...WEBHOOK_FILE_MEDIA_TYPES],
+            optional: true,
+          },
+        },
+      },
+    },
     response: null,
-    errors: { 400: 'The body is not a webhook payload', 401: 'The webhook token is not valid' },
+    errors: {
+      400: 'The body is not a webhook payload',
+      401: 'The webhook token is not valid',
+      413: 'A file or the files together are over 25 MiB',
+      415: 'A file is not an accepted media type',
+    },
   }),
   discordInteraction: defineEndpoint({
     method: 'POST',
