@@ -13,6 +13,10 @@ import { z } from 'zod';
  * computed over the raw bytes and the webhook accepts either JSON or Discord's
  * multipart form, so the handler reads the request itself rather than receiving
  * a parsed body.
+ *
+ * TODO(sdk): 1.20's `body: { kind: 'multipart' }` needs a fixed set of named file parts and has no JSON alternative; Discord's
+ * webhook takes JSON or `payload_json` plus `files[n]` parts with indexed names. A multipart-or-JSON body with a part-name
+ * pattern (`files: { match: /^files\[\d+\]$/ }`) would let this endpoint declare its body and drop the hand-written parser.
  */
 
 /**
