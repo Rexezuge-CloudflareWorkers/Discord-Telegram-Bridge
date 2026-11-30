@@ -16,6 +16,15 @@ Guidance for agents working in the bridge worker.
 Anything else answers `404` with the family envelope
 `{"Exception":{"Type","Message"}}`.
 
+All six are `@rexezuge/contracts` endpoints (`packages/contracts`) registered with
+`registerContract` inside `createApiApp` (`src/routes/index.ts`). The webhook and
+interactions endpoints declare no `body`: the signature covers the raw bytes and
+the webhook takes JSON or multipart, so their handlers read the request
+themselves. The app serves no `/docs`; bodies are capped at 25 MiB (Discord's
+upload limit); `PUT /admin/*` must send `Content-Type: application/json`; the
+admin routes answer `404` while Access is unconfigured, and `accessAuth` refuses
+an unverified address.
+
 ## The webhook receiver
 
 The path mirrors Discord's own Execute Webhook URL
@@ -63,8 +72,8 @@ A route key is `channel:<id>` or `webhook:<id>`. A route body is
 
 ## Composition
 
-One `Container` per request, built by `createRequestScope(env)` in the
-middleware and carried on the Hono context. Routes resolve what they need with
+One `Container` per request, built by `createRequestScope(env)` in a
+`beforeAuth` hook and carried on the Hono context. Routes resolve what they need with
 `scope.get(Tokens.X)`; no service is constructed at a call site.
 
 `SCOPE_ENV_COVERAGE` is the compile-time proof that the scope declares every
@@ -73,10 +82,10 @@ alias that is never used checks nothing.
 
 ## Errors
 
-Every refusal is a `@rexezuge/errors` class, mapped once in `routes/index.ts`:
-`ServiceError.from(error)` then `toErrorResponse()`. A 5xx message is for
-operators; the client gets the generic one, and the cause is logged with
-`console.error` under a static message.
+Every refusal is a `@rexezuge/errors` class, mapped by `createApiApp`'s error
+boundary. A 5xx message is for operators; the client gets the generic one, the
+kit logs a static line, and the cause goes to
+`BridgeWorker.reportUnhandled`, whose base-class default redacts it.
 
 The webhook receiver answers `204` on success and the family's error envelope
 on failure. A caller that retries on a 5xx will retry; one that retries on a

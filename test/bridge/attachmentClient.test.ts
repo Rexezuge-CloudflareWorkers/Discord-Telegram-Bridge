@@ -4,7 +4,7 @@ import {
   isPhoto,
   MAX_ATTACHMENT_BYTES,
   MAX_PHOTO_BYTES,
-} from '@discord-telegram-bridge/bridge/clients/DiscordAttachmentClient';
+} from '@discord-telegram-bridge/api/clients/DiscordAttachmentClient';
 import type { DiscordAttachment } from '@discord-telegram-bridge/bridge-core';
 
 /**

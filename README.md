@@ -153,7 +153,7 @@ pnpm run dev           # wrangler dev
 ## Deploying
 
 `pnpm run prepare-config` materializes `wrangler.jsonc` from
-`apps/bridge/wrangler.template.jsonc` and provisions the KV namespace. The
+`apps/api/wrangler.template.jsonc` and provisions the KV namespace. The
 deployment workflow runs it, then a dry run, then the deploy:
 
 ```bash
