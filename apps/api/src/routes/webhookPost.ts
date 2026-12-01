@@ -11,16 +11,37 @@ import type { BridgeContext } from '../types';
  * The route mirrors Discord's own Execute Webhook URL — `/api/webhooks/{id}/{token}`
  * — so a tool that knows how to post to a Discord webhook can post to this
  * bridge by swapping the host. The body is Discord's: `content`, `username`,
- * `embeds`, and either JSON or the multipart form Discord uses for files.
+ * `embeds`, and either JSON or the multipart form Discord uses for files, both
+ * parsed by the kit from the contract's `json-or-multipart` body.
  *
  * The path token is the credential. It is compared in constant time, because
  * the caller is remote and a comparison that returns early is an oracle.
  */
 
 /**
- * Handle `POST /discord/webhooks/:id/:token`.
+ * Refuse a webhook whose path token is wrong, before the kit reads its body.
+ *
+ * The contract's body is parsed (and buffered, up to 25 MiB) before the handler runs, so the credential check is a
+ * `beforeAuth` hook on the path: an unauthenticated caller never gets a multipart form parsed.
  */
-export async function webhookPost(params: { id: string; token: string }, c: BridgeContext): Promise<null> {
+export function requireWebhookToken(c: BridgeContext): void {
+  const env = c.get('scope').get(Tokens.Env);
+  if (!timingSafeEqualStrings(c.req.param('token') ?? '', env.DISCORD_WEBHOOK_TOKEN)) {
+    throw new UnauthorizedError('The webhook token is not valid.');
+  }
+}
+
+/**
+ * Handle `POST /discord/webhooks/:id/:token`.
+ *
+ * The token was already checked by `requireWebhookToken`; it is checked again here so the handler stays safe if it is
+ * ever registered without the hook.
+ */
+export async function webhookPost(
+  params: { id: string; token: string },
+  body: { json: unknown; files: { attachments: File[] | undefined } },
+  c: BridgeContext,
+): Promise<null> {
   const scope = c.get('scope');
   const env = scope.get(Tokens.Env);
 
@@ -29,7 +50,15 @@ export async function webhookPost(params: { id: string; token: string }, c: Brid
     throw new UnauthorizedError('The webhook token is not valid.');
   }
 
-  const { payload, files } = await readWebhookBody(c.req.raw);
+  // The kit has already enforced the media types, counts and sizes; `files[n]` arrive in index order, which is the
+  // order Discord's `attachments` array refers to.
+  const payload = parseWebhookPayload(body.json);
+  const files = body.files.attachments ?? [];
+  // The kit's validator reads a JSON body it cannot parse as `{}`, which would answer 204 for garbage. Discord itself
+  // answers 400 to a message with nothing in it, so an empty one is a 400 here too (and that covers the garbage case).
+  if (isEmptyMessage(payload, files)) {
+    throw new BadRequestError('The webhook body has nothing to send: it needs content, embeds, attachments or a file.');
+  }
   const model: DiscordMessageModel = {
     ...(payload.username !== undefined && { author: payload.username }),
     ...(payload.content !== undefined && { content: payload.content }),
@@ -46,48 +75,13 @@ export async function webhookPost(params: { id: string; token: string }, c: Brid
 }
 
 /**
- * Read a webhook body, whether it arrived as JSON or as multipart.
+ * Whether a message carries nothing to relay: no text, no embed, no attachment metadata and no file.
  */
-async function readWebhookBody(request: Request): Promise<{ payload: DiscordWebhookPayload; files: File[] }> {
-  const contentType = request.headers.get('content-type') ?? '';
-  if (contentType.includes('multipart/form-data')) {
-    const form = await request.formData();
-    const payloadJson = form.get('payload_json');
-    const payload = parseWebhookPayload(typeof payloadJson === 'string' ? parseJson(payloadJson) : {});
-    return { payload, files: collectFiles(form) };
-  }
-  return { payload: parseWebhookPayload(parseJson(await request.text())), files: [] };
-}
-
-/**
- * Collect the uploaded files, in the order Discord numbered them.
- *
- * Discord names the parts `files[0]`, `files[1]`, … and the `attachments`
- * array in the payload refers to them by that position, so the order is the
- * correspondence.
- */
-function collectFiles(form: FormData): File[] {
-  const entries: { index: number; file: File }[] = [];
-  for (const [name, value] of form) {
-    if (typeof value === 'string' || !name.startsWith('files')) {
-      continue;
-    }
-    const parsed = Number(name.slice('files'.length).replaceAll(/[[\]]/g, ''));
-    entries.push({ index: Number.isInteger(parsed) ? parsed : entries.length, file: value });
-  }
-  entries.sort((left, right) => left.index - right.index);
-  return entries.map((entry) => entry.file);
-}
-
-/**
- * Read a JSON body.
- *
- * @throws BadRequestError when the body is not JSON.
- */
-function parseJson(raw: string): unknown {
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch {
-    throw new BadRequestError('The request body is not valid JSON.');
-  }
+function isEmptyMessage(payload: DiscordWebhookPayload, files: readonly File[]): boolean {
+  return (
+    files.length === 0 &&
+    (payload.content === undefined || payload.content.length === 0) &&
+    (payload.embeds === undefined || payload.embeds.length === 0) &&
+    (payload.attachments === undefined || payload.attachments.length === 0)
+  );
 }

@@ -17,10 +17,10 @@ Anything else answers `404` with the family envelope
 `{"Exception":{"Type","Message"}}`.
 
 All six are `@rexezuge/contracts` endpoints (`packages/contracts`) registered with
-`registerContract` inside `createApiApp` (`src/routes/index.ts`). The webhook and
-interactions endpoints declare no `body`: the signature covers the raw bytes and
-the webhook takes JSON or multipart, so their handlers read the request
-themselves. The app serves no `/docs`; bodies are capped at 25 MiB (Discord's
+`registerContract` inside `createApiApp` (`src/routes/index.ts`). The interactions
+endpoint declares no `body`: the signature covers the raw bytes, so its handler
+reads the request itself. The webhook declares a `json-or-multipart` body and the
+kit parses it. The app serves no `/docs`; bodies are capped at 25 MiB (Discord's
 upload limit); `PUT /admin/*` must send `Content-Type: application/json`; the
 admin routes answer `404` while Access is unconfigured, and `accessAuth` refuses
 an unverified address.
@@ -34,7 +34,20 @@ webhook can post here by swapping the host. The body is Discord's:
 - **JSON** — `content`, `username`, `embeds`, `attachments`.
 - **multipart** — `payload_json` plus `files[0]`, `files[1]`, … The files are
   matched to the `attachments` array by position, which is the order Discord
-  itself uses.
+  itself uses. The contract (`packages/contracts`) bounds it: at most 10 files
+  (`files[n]` with no leading zero), 25 MiB per file and in total, and only the
+  media types in `WEBHOOK_FILE_MEDIA_TYPES` (`image/*`, `video/*`, `audio/*`,
+  `text/*`, PDF, JSON, zip, gzip, octet-stream; a wildcard never admits SVG or
+  HTML). A missing or repeated `payload_json`, an unknown or unnumbered part and
+  any extra text field are `400`; a file over the limit is `413`, a type outside
+  the list or bytes that contradict a sniffed type (PNG, JPEG, GIF, WebP, AVIF,
+  PDF) is `415`.
+- A message with no content, embed, attachment metadata or file is `400`, as it
+  is at Discord. This also answers an unparseable JSON body, which the kit's
+  validator reads as `{}`.
+- The path token is checked by a `beforeAuth` hook (`requireWebhookToken`)
+  before the kit reads the body, so an unauthenticated caller never gets a form
+  parsed; the handler checks it again.
 
 The token is compared with `timingSafeEqualStrings`: a comparison that returns
 early on the first difference is an oracle against a remote caller.

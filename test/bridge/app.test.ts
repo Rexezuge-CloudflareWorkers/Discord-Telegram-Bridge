@@ -215,7 +215,7 @@ describe('the bridge application', () => {
         'payload_json',
         JSON.stringify({ content: 'look', attachments: [{ id: '1', filename: 'a.png', content_type: 'image/png', size: 3 }] }),
       );
-      form.set('files[0]', new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' }));
+      form.set('files[0]', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'a.png', { type: 'image/png' }));
       const request = new Request(`https://bridge.test/discord/webhooks/123/${TEST_WEBHOOK_TOKEN}`, {
         method: 'POST',
         body: form,
@@ -229,18 +229,124 @@ describe('the bridge application', () => {
     });
   });
 
-  describe('a multipart webhook without a payload', () => {
-    it('relays an unnumbered file with no message text', async () => {
-      const calls = stubTelegramFetch();
-      const app = createBridgeApp();
+  describe("the webhook multipart body (the kit's json-or-multipart contract)", () => {
+    const url = `https://bridge.test/discord/webhooks/123/${TEST_WEBHOOK_TOKEN}`;
+    const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'a.png', { type: 'image/png' });
+
+    async function post(form: FormData, target = url): Promise<Response> {
+      return createBridgeApp().fetch(new Request(target, { method: 'POST', body: form }), createTestEnv());
+    }
+
+    function payloadForm(payload: unknown = 'look'): FormData {
       const form = new FormData();
-      form.set('files', new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' }));
-      const request = new Request(`https://bridge.test/discord/webhooks/123/${TEST_WEBHOOK_TOKEN}`, { method: 'POST', body: form });
+      form.set('payload_json', JSON.stringify(typeof payload === 'string' ? { content: payload } : payload));
+      return form;
+    }
 
-      const response = await app.fetch(request, createTestEnv());
-
+    it('relays files[0] and files[1] in index order', async () => {
+      const calls = stubTelegramFetch();
+      const form = payloadForm();
+      form.set('files[1]', new File([new Uint8Array([2])], 'second.bin', { type: 'application/octet-stream' }));
+      form.set('files[0]', new File([new Uint8Array([1])], 'first.zip', { type: 'application/zip' }));
+      const response = await post(form);
       expect(response.status).toBe(204);
+      const documents = calls.filter((call) => call.url.includes('/sendDocument'));
+      expect(documents).toHaveLength(2);
+    });
+
+    it('relays a file-only multipart body whose payload_json is empty', async () => {
+      const calls = stubTelegramFetch();
+      const form = payloadForm({});
+      form.set('files[0]', png());
+      expect((await post(form)).status).toBe(204);
       expect(calls.length).toBeGreaterThan(0);
+    });
+
+    it('answers 400 for an empty message with no file (Discord does too)', async () => {
+      stubTelegramFetch();
+      expect((await post(payloadForm({}))).status).toBe(400);
+    });
+
+    it('answers 400 for a multipart body with no payload_json part (it used to be read as an empty payload)', async () => {
+      stubTelegramFetch();
+      const form = new FormData();
+      form.set('files[0]', png());
+      expect((await post(form)).status).toBe(400);
+    });
+
+    it('answers 400 for an unnumbered or unknown file part', async () => {
+      stubTelegramFetch();
+      const form = payloadForm();
+      form.set('files', png());
+      expect((await post(form)).status).toBe(400);
+    });
+
+    it('answers 400 for a payload_json that is not an object', async () => {
+      stubTelegramFetch();
+      expect((await post(payloadForm([1, 2]))).status).toBe(400);
+    });
+
+    it('answers 400 for an eleventh file (Discord takes ten)', async () => {
+      stubTelegramFetch();
+      const form = payloadForm();
+      for (let index = 0; index <= 10; index += 1) form.set(`files[${index}]`, png());
+      expect((await post(form)).status).toBe(400);
+    });
+
+    it('answers 413 for a file over the 25 MiB ceiling', async () => {
+      stubTelegramFetch();
+      const form = payloadForm();
+      form.set('files[0]', new File([new Uint8Array(25 * 1024 * 1024 + 1)], 'big.bin', { type: 'application/octet-stream' }));
+      expect((await post(form)).status).toBe(413);
+    });
+
+    it('answers 415 for a file type outside the accepted list', async () => {
+      stubTelegramFetch();
+      const form = payloadForm();
+      form.set('files[0]', new File([new Uint8Array([1])], 'a.exe', { type: 'application/x-msdownload' }));
+      expect((await post(form)).status).toBe(415);
+    });
+
+    it('answers 415 for active content under a wildcard (SVG)', async () => {
+      stubTelegramFetch();
+      const form = payloadForm();
+      form.set('files[0]', new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'a.svg', { type: 'image/svg+xml' }));
+      expect((await post(form)).status).toBe(415);
+    });
+
+    it('checks the path token before it parses the body: a wrong token is 401 even for a malformed form', async () => {
+      stubTelegramFetch();
+      const response = await createBridgeApp().fetch(
+        new Request('https://bridge.test/discord/webhooks/123/not-the-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'multipart/form-data; boundary=x' },
+          body: 'garbage',
+        }),
+        createTestEnv(),
+      );
+      expect(response.status).toBe(401);
+    });
+
+    it('still answers JSON with a wrong token as 401', async () => {
+      stubTelegramFetch();
+      const response = await createBridgeApp().fetch(
+        new Request('https://bridge.test/discord/webhooks/123/not-the-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: 'x' }),
+        }),
+        createTestEnv(),
+      );
+      expect(response.status).toBe(401);
+    });
+
+    it('answers 415 for a webhook body that is neither JSON nor multipart', async () => {
+      stubTelegramFetch();
+      const response = await createBridgeApp().fetch(
+        new Request(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'hi' }),
+        createTestEnv(),
+      );
+      expect(response.status).toBe(415);
     });
   });
 

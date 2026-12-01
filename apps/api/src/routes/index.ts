@@ -1,4 +1,4 @@
-import { bridgeContract } from '@discord-telegram-bridge/contracts';
+import { bridgeContract, WEBHOOK_UPLOAD_MAX_BYTES } from '@discord-telegram-bridge/contracts';
 import { accessAuth, createApiApp, registerContract } from '@rexezuge/http/hono';
 import type { ApiApp } from '@rexezuge/http/hono';
 import { createLogger } from '@rexezuge/runtime';
@@ -8,7 +8,7 @@ import type { BridgeVariables } from '../types';
 import { accessSettings, adminRoutesDelete, adminRoutesList, adminRoutesPut, requireAccessConfigured } from './adminRoutes';
 import { healthGet } from './healthGet';
 import { interactionsPost } from './interactionsPost';
-import { webhookPost } from './webhookPost';
+import { requireWebhookToken, webhookPost } from './webhookPost';
 
 /**
  * The HTTP surface.
@@ -17,15 +17,10 @@ import { webhookPost } from './webhookPost';
  * needs none, a webhook receiver that needs the token in its path, an
  * interactions endpoint that needs a valid signature, and an admin API that
  * needs Cloudflare Access. All six endpoints are `@rexezuge/contracts`
- * definitions (`packages/contracts`); the webhook and interactions handlers read
- * the raw request themselves, because the signature covers the raw bytes and
- * the webhook takes JSON or multipart.
+ * definitions (`packages/contracts`); the interactions handler reads the raw
+ * request itself, because the signature covers the raw bytes. The webhook's
+ * JSON-or-multipart body is parsed by the kit.
  */
-
-/**
- * A multipart webhook carries files: Discord's own ceiling for an upload.
- */
-const WEBHOOK_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
 /**
  * Everything else (the interactions JSON, the admin API's JSON) is small.
@@ -67,6 +62,13 @@ export function createBridgeApp(options: BridgeAppOptions = {}): ApiApp<Env, Bri
           await next();
         },
         { path: '/admin/*', handler: requireAccessConfigured },
+        {
+          path: '/discord/webhooks/:id/:token',
+          handler: async (c, next) => {
+            requireWebhookToken(c);
+            await next();
+          },
+        },
       ],
     },
     auth: {
@@ -80,7 +82,7 @@ export function createBridgeApp(options: BridgeAppOptions = {}): ApiApp<Env, Bri
     routes: (app) => {
       registerContract(app, bridgeContract, {
         health: () => healthGet(),
-        discordWebhook: ({ params }, c) => webhookPost(params, c),
+        discordWebhook: ({ params, body }, c) => webhookPost(params, body, c),
         discordInteraction: (_input, c) => interactionsPost(c),
         listRoutes: (_input, c) => adminRoutesList(c),
         putRoute: ({ params, body }, c) => adminRoutesPut(params.key, body, c),
